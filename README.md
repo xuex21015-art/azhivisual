@@ -16,7 +16,7 @@ azhivisual/
 │  ├─ responsive.css          # 平板与手机适配
 │  └─ upload.css              # 上传页样式
 ├─ js/
-│  ├─ projects.js             # 作品数据，由上传页维护
+│  ├─ projects.js             # 公开作品集的数据
 │  ├─ app.js                  # 首页渲染、筛选、滚动交互
 │  ├─ project.js              # 详情页、复制、下载、项目切换
 │  └─ upload.js               # 文件选择、预览、保存
@@ -27,14 +27,13 @@ azhivisual/
    └─ fonts/                  # 后续可放自有授权字体
 ```
 
-## 加入真实作品
+## 分类上传素材
 
-1. 用电脑端 Chrome 或 Edge 单独打开 `html/upload.html`，点击「选择项目文件夹」。
-2. 选择包含 `index.html`、`html`、`js`、`assets` 的项目根目录。如果有 `dist`，请选择它所在的外层目录。
-3. 选择「新增作品」或选择要替换的项目，填写信息，选封面及可选视频，再点击「保存作品」。
-4. 作品素材保存到本地 `assets`，项目记录保存到 `js/projects.js`。将这些改动推送到 GitHub 仓库的 `main` 后，线上作品集会更新。
+打开独立的 `html/upload.html`，选择「视频」「图片」「PPT」「文档」或「表格」，再选择或拖入文件。支持同时添加多个同类文件。视频和图片可在页面预览，其他文件可以下载后用相应软件打开。GitHub Pages 的直接地址为 <https://xuex21015-art.github.io/azhivisual/html/upload.html>。
 
-### 手动添加
+上传页使用当前浏览器的素材库。它会保留已经保存的文件，清除网站数据会清空这部分素材。换浏览器、设备或进入不同域名时需要重新添加。请保留电脑上的原始文件。作品正式对外展示时，使用下面的发布流程。
+
+## 给公开作品集加入真实作品
 
 1. 把封面放进 `assets/images/`，视频放进 `assets/videos/`。
 2. 打开 `js/projects.js`。

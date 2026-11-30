@@ -7,7 +7,7 @@
  *    poster: "../assets/images/my-project.jpg"
  *    video: "../assets/videos/my-project.mp4"
  *    download: "../assets/videos/my-project.mp4"
- * 4. 可通过 html/upload.html 添加作品。手动编辑时请在赋值语句中保留 JSON 格式和唯一的 id。
+ * 4. 发布真实作品时，可在这里添加项目。请在赋值语句中保留 JSON 格式和唯一的 id。
  */
 window.PORTFOLIO_CONFIG = {
   "owner": "YOUR NAME",

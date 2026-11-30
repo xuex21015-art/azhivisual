@@ -4,74 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>作品上传 · Visual Portfolio</title>
+  <title>素材上传 · Visual Portfolio</title>
   <link rel="icon" href="../assets/images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../css/main.css">
-  <link rel="stylesheet" href="../css/upload.css">
-  <script defer src="../js/upload.js"></script>
+  <link rel="stylesheet" href="../css/upload.css?v=2">
+  <script defer src="../js/upload.js?v=2"></script>
 </head>
 <body class="upload-page">
-  <header class="upload-header">
-    <a href="./index.html#work">返回作品集</a>
-    <span>VISUAL PORTFOLIO</span>
-  </header>
+  <header class="upload-header"><a href="./index.html#work">返回作品集</a></header>
   <main class="upload-main">
-    <h1>作品上传</h1>
-    <div class="upload-connection">
-      <button type="button" class="upload-button" id="open-folder">选择项目文件夹</button>
-      <p id="folder-status">请选择包含 <code>index.html</code>、<code>js</code> 和 <code>assets</code> 的项目根目录。</p>
-    </div>
-    <form id="upload-form" aria-describedby="folder-status">
-      <fieldset id="upload-fields" disabled>
-        <legend>项目信息</legend>
-        <label class="upload-field">
-          编辑方式
-          <select id="project-choice" name="project-choice"><option value="">新增作品</option></select>
-        </label>
-        <div class="upload-grid">
-          <label class="upload-field">作品名称 <input name="title" required maxlength="100"></label>
-          <label class="upload-field">客户 / 品牌 <input name="client" maxlength="100" placeholder="个人项目可留空"></label>
-          <label class="upload-field">作品分类 <input name="category" required list="project-categories" maxlength="50" placeholder="输入新分类或选择已有分类"></label>
-          <datalist id="project-categories"></datalist>
-          <label class="upload-field">年份 <input name="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="如 2026"></label>
-          <label class="upload-field">我的职责 <input name="role" maxlength="120"></label>
-          <label class="upload-field">使用工具 <input name="tools" maxlength="240" placeholder="多个工具用逗号分隔"></label>
-          <label class="upload-field">展示比例
-            <select name="aspect">
-              <option value="16 / 10">横版 16:10</option>
-              <option value="16 / 9">横版 16:9</option>
-              <option value="4 / 5">竖版 4:5</option>
-              <option value="9 / 16">竖版 9:16</option>
-              <option value="1 / 1">方形 1:1</option>
-            </select>
-          </label>
-        </div>
-        <label class="upload-field">作品介绍 <textarea name="description" required rows="4" maxlength="3000"></textarea></label>
-      </fieldset>
+    <h1>素材上传</h1>
+    <p class="upload-intro">选择分类，再选择文件。可以一次添加多个。</p>
 
-      <fieldset id="media-fields" disabled>
-        <legend>作品素材</legend>
-        <div class="upload-grid">
-          <div class="upload-media">
-            <img id="cover-preview" alt="封面预览" hidden>
-            <label class="upload-field">选择封面 <input name="cover" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,.gif"></label>
-            <p class="upload-hint" id="cover-hint">JPG、PNG、WebP、AVIF 或 GIF，最大 15 MB。</p>
-          </div>
-          <div class="upload-media">
-            <video id="video-preview" controls playsinline preload="metadata" aria-label="作品视频预览" hidden></video>
-            <label class="upload-field">选择视频 <input name="video" type="file" accept=".mp4,.webm"></label>
-            <p class="upload-hint" id="video-hint">可选。MP4 或 WebM，最大 95 MB。</p>
-          </div>
-        </div>
-        <label class="upload-check"><input type="checkbox" name="allowDownload" checked> 在详情页提供视频下载</label>
-      </fieldset>
-      <div class="upload-actions">
-        <button type="submit" class="upload-button" id="save-project" disabled>保存作品</button>
-        <a id="preview-project" hidden>预览已保存作品</a>
-      </div>
-    </form>
-    <p class="upload-feedback" id="upload-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-    <noscript><p>请启用 JavaScript 以使用作品上传页。</p></noscript>
+    <div class="upload-categories" id="upload-categories" role="group" aria-label="素材分类">
+      <button type="button" data-category="video" aria-pressed="true">视频</button>
+      <button type="button" data-category="image" aria-pressed="false">图片</button>
+      <button type="button" data-category="slides" aria-pressed="false">PPT</button>
+      <button type="button" data-category="document" aria-pressed="false">文档</button>
+      <button type="button" data-category="sheet" aria-pressed="false">表格</button>
+    </div>
+
+    <section class="upload-drop" id="upload-drop" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">上传视频</h2>
+      <p>也可以把文件拖到这里</p>
+      <input id="upload-files" type="file" multiple hidden>
+      <button type="button" class="upload-button" id="choose-files" aria-describedby="upload-formats" disabled>选择视频</button>
+      <p class="upload-formats" id="upload-formats">MP4、MOV、WebM、M4V</p>
+    </section>
+    <p class="upload-feedback" id="upload-feedback" role="status" aria-live="polite"></p>
+
+    <section class="upload-library" aria-labelledby="library-heading">
+      <header><h2 id="library-heading">已添加的视频</h2><p id="library-count">0 个文件</p></header>
+      <p id="library-empty">此分类还没有文件。</p>
+      <ul id="library-files" class="library-files" aria-label="已添加的文件"></ul>
+    </section>
+    <p class="upload-location">素材保存在当前浏览器。换设备、换浏览器或清除网站数据后，需要从原文件重新添加。</p>
+    <noscript><p>请启用 JavaScript 后使用素材上传页。</p></noscript>
   </main>
+  <dialog class="upload-preview" id="preview-dialog" aria-labelledby="preview-title">
+    <header>
+      <h2 id="preview-title"></h2>
+      <form method="dialog"><button type="submit">关闭</button></form>
+    </header>
+    <div id="preview-content"></div>
+    <p id="preview-message" role="status" hidden>当前格式无法在浏览器里预览，可以下载后打开。</p>
+  </dialog>
 </body>
 </html>

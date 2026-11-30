@@ -1,240 +1,270 @@
 (() => {
   "use strict";
 
-  const form = document.querySelector("#upload-form");
-  const fields = form.elements;
-  const openFolder = document.querySelector("#open-folder");
-  const folderStatus = document.querySelector("#folder-status");
+  const categories = {
+    video: { label: "视频", formats: ["mp4", "mov", "webm", "m4v"], media: "video" },
+    image: { label: "图片", formats: ["jpg", "jpeg", "png", "webp", "avif", "gif", "bmp"], media: "img" },
+    slides: { label: "PPT", formats: ["ppt", "pptx", "pps", "ppsx", "odp"] },
+    document: { label: "文档", formats: ["pdf", "doc", "docx", "txt", "md", "rtf", "odt"] },
+    sheet: { label: "表格", formats: ["xls", "xlsx", "csv", "tsv", "ods"] }
+  };
+  const tabs = [...document.querySelectorAll("#upload-categories button")];
+  const choose = document.querySelector("#choose-files");
+  const input = document.querySelector("#upload-files");
+  const drop = document.querySelector("#upload-drop");
   const feedback = document.querySelector("#upload-feedback");
-  const saveButton = document.querySelector("#save-project");
-  const previewLink = document.querySelector("#preview-project");
-  const projectChoice = document.querySelector("#project-choice");
-  const categoryList = document.querySelector("#project-categories");
-  const assetTypes = {
-    cover: { label: "封面", extensions: /^(jpe?g|png|webp|avif|gif)$/i, maxMB: 15, folder: "images" },
-    video: { label: "视频", extensions: /^(mp4|webm)$/i, maxMB: 95, folder: "videos" }
-  };
-  const ratios = { "16 / 10": "wide", "16 / 9": "wide", "4 / 5": "portrait", "9 / 16": "portrait", "1 / 1": "square" };
-  const previews = {
-    cover: { node: document.querySelector("#cover-preview") },
-    video: { node: document.querySelector("#video-preview") }
-  };
-  const localPage = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
-  let workspace;
+  const list = document.querySelector("#library-files");
+  const dialog = document.querySelector("#preview-dialog");
+  const preview = document.querySelector("#preview-content");
+  const previewMessage = document.querySelector("#preview-message");
+  const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+  const dbName = "azhivisual-material-library";
+  let current = "video";
+  let database;
+  let items = [];
+  let busy = false;
+  let previewUrl;
 
-  function showFeedback(message, state = "") {
+  function setFeedback(message, state = "") {
     feedback.textContent = message;
     feedback.dataset.state = state;
   }
 
-  function setBusy(busy) {
-    openFolder.disabled = busy;
-    saveButton.disabled = busy || !workspace;
-    document.querySelector("#upload-fields").disabled = saveButton.disabled;
-    document.querySelector("#media-fields").disabled = saveButton.disabled;
-    form.setAttribute("aria-busy", String(busy));
-  }
-
-  async function readConfig(handle) {
-    const source = await (await handle.getFile()).text();
-    const assignment = /(^|\n)window\.PORTFOLIO_CONFIG\s*=\s*(\{[\s\S]*\});\s*$/.exec(source);
-    if (!assignment) throw new Error("找不到可编辑的作品配置。请选择包含最新版上传页的项目根目录。");
-    let config;
-    try {
-      config = JSON.parse(assignment[2]);
-    } catch {
-      throw new Error("该目录中的作品配置仍是旧格式。请选择包含最新版上传页的项目根目录。");
-    }
-    if (!Array.isArray(config.projects) || config.projects.some((project) => typeof project?.id !== "string")) {
-      throw new Error("作品配置缺少有效的项目列表。");
-    }
-    const header = source.slice(0, assignment.index + assignment[1].length);
-    return { config, header, source };
-  }
-
-  function fillChoices(selectedId = "") {
-    const projects = workspace.config.projects;
-    projectChoice.replaceChildren(new Option("新增作品", ""));
-    projects.forEach((project) => {
-      projectChoice.add(new Option(`更新：${project.title || project.id}`, project.id));
+  function openLibrary() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(dbName, 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("items", { keyPath: "id" });
+        request.result.createObjectStore("contents");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
     });
-    const categories = [...new Set(projects.map((project) => project.category).filter(Boolean))];
-    categoryList.replaceChildren(...categories.map((category) => new Option(category, category)));
-    projectChoice.value = selectedId;
-    fillForm(selectedId);
   }
 
-  function updatePreview(kind, file) {
-    const preview = previews[kind];
-    if (preview.url) URL.revokeObjectURL(preview.url);
-    preview.node.removeAttribute("src");
-    preview.url = file ? URL.createObjectURL(file) : "";
-    if (preview.url) preview.node.src = preview.url;
-    if (kind === "video") preview.node.load();
-    preview.node.hidden = !preview.url;
+  function transact(stores, mode, queue) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(stores, mode);
+      let request;
+      transaction.oncomplete = () => resolve(request?.result);
+      transaction.onabort = () => reject(transaction.error || new Error("事务中止"));
+      request = queue(transaction);
+    });
   }
 
-  function fillForm(id) {
-    const project = workspace.config.projects.find((item) => item.id === id);
-    form.reset();
-    projectChoice.value = id;
-    for (const name of ["title", "client", "category", "year", "role", "description"]) {
-      fields[name].value = project?.[name] || "";
-    }
-    fields.tools.value = project?.tools?.join(", ") || "";
-    fields.aspect.value = Object.hasOwn(ratios, project?.aspect) ? project.aspect : "16 / 10";
-    fields.allowDownload.checked = !project?.video || Boolean(project.download);
-    for (const kind of Object.keys(assetTypes)) updatePreview(kind);
-    document.querySelector("#cover-hint").textContent = project?.poster
-      ? "已有关联的封面。留空则保留，选择文件可替换。"
-      : "JPG、PNG、WebP、AVIF 或 GIF，最大 15 MB。";
-    document.querySelector("#video-hint").textContent = project?.video
-      ? "已有关联的视频。留空则保留，选择文件可替换。"
-      : "可选。MP4 或 WebM，最大 95 MB。";
-    previewLink.hidden = true;
+  function saveFile(file, category, extension) {
+    const metadata = {
+      id: crypto.randomUUID(),
+      category, extension,
+      name: file.name,
+      bytes: file.size,
+      addedAt: Date.now()
+    };
+    return transact(["items", "contents"], "readwrite", (transaction) => {
+      transaction.objectStore("items").add(metadata);
+      transaction.objectStore("contents").add(file, metadata.id);
+    });
   }
 
-  openFolder.addEventListener("click", async () => {
-    try {
-      const root = await window.showDirectoryPicker({ id: "visual-portfolio-source", mode: "readwrite" });
-      setBusy(true);
-      showFeedback("");
-      if (root.name === "dist") throw new Error("请选择外层项目目录（能看到 dist 的那一层）。");
-      await root.getFileHandle("index.html");
-      const scripts = await root.getDirectoryHandle("js");
-      const handle = await scripts.getFileHandle("projects.js");
-      const assets = await root.getDirectoryHandle("assets");
-      const assetFolders = {
-        cover: await assets.getDirectoryHandle("images"),
-        video: await assets.getDirectoryHandle("videos")
-      };
-      workspace = { handle, assetFolders, ...(await readConfig(handle)) };
-      fillChoices();
-      folderStatus.textContent = `已连接 ${root.name}。作品将保存到这个本地目录。`;
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      const message = error.name === "NotFoundError" || error.name === "TypeMismatchError"
-        ? "所选目录缺少作品集文件，请选择包含 index.html、js 和 assets 的项目根目录。"
-        : error.message;
-      showFeedback(message, "error");
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  projectChoice.addEventListener("change", () => {
-    showFeedback("");
-    fillForm(projectChoice.value);
-  });
-  for (const kind of Object.keys(assetTypes)) {
-    fields[kind].addEventListener("change", () => updatePreview(kind, fields[kind].files[0]));
+  function getFile(id) {
+    return transact("contents", "readonly", (transaction) => transaction.objectStore("contents").get(id));
   }
 
-  function validateAsset(kind) {
-    const file = fields[kind].files[0];
-    if (!file) return null;
-    const { label, extensions, maxMB } = assetTypes[kind];
-    const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase();
-    if (!extension || !extensions.test(extension)) throw new Error(`${label}文件格式不支持。`);
-    if (!file.size || file.size > maxMB * 1_000_000) throw new Error(`${label}文件须大于 0 且不超过 ${maxMB} MB。`);
-    return { file, extension };
+  async function refresh() {
+    items = await transact("items", "readonly", (transaction) => transaction.objectStore("items").getAll());
+    items.sort((a, b) => b.addedAt - a.addedAt || a.name.localeCompare(b.name, "zh-CN"));
+    render();
   }
 
-  async function writeAsset(kind, asset, id, created) {
-    const folder = workspace.assetFolders[kind];
-    const name = `${id}-${crypto.randomUUID()}.${asset.extension}`;
-    const handle = await folder.getFileHandle(name, { create: true });
-    created.push({ folder, name });
-    const output = await handle.createWritable();
-    try {
-      await output.write(asset.file);
-      await output.close();
-    } catch (error) {
-      await output.abort().catch(() => {});
-      throw error;
-    }
-    return `../assets/${assetTypes[kind].folder}/${name}`;
+  function setCategory(category) {
+    current = category;
+    const { label, formats } = categories[current];
+    tabs.forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.category === current)));
+    document.querySelector("#upload-heading").textContent = `上传${label}`;
+    choose.textContent = `选择${label}`;
+    input.setAttribute("aria-label", `选择${label}文件`);
+    input.accept = formats.map((extension) => `.${extension}`).join(",");
+    document.querySelector("#upload-formats").textContent = formats.join("、").toUpperCase();
+    document.querySelector("#library-heading").textContent = `已添加的${label}`;
+    if (database) setFeedback("");
+    render();
   }
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!workspace || saveButton.disabled) return;
-    const input = new FormData(form);
-    const value = (name) => String(input.get(name) || "").trim();
-    const existing = workspace.config.projects.find((project) => project.id === value("project-choice"));
-    const created = [];
-    let output;
-    let committed = false;
-    setBusy(true);
-    previewLink.hidden = true;
-    showFeedback("正在写入作品，请保持页面开启…");
+  function describeSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function action(label, intent, item) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.dataset.action = intent;
+    button.dataset.id = item.id;
+    button.setAttribute("aria-label", `${label} ${item.name}`);
+    return button;
+  }
+
+  function renderRow(item) {
+    const row = document.createElement("li");
+    row.className = "library-file";
+    const details = document.createElement("div");
+    const name = document.createElement("p");
+    name.className = "library-name";
+    name.textContent = item.name;
+    const meta = document.createElement("p");
+    meta.className = "library-meta";
+    meta.textContent = `${item.extension.toUpperCase()} · ${describeSize(item.bytes)} · ${dateFormat.format(item.addedAt)}`;
+    details.append(name, meta);
+    const actions = document.createElement("div");
+    actions.className = "library-actions";
+    if (categories[item.category].media) actions.append(action("预览", "preview", item));
+    actions.append(action("下载", "download", item), action("移除", "remove", item));
+    row.append(details, actions);
+    return row;
+  }
+
+  function render() {
+    const filtered = items.filter((item) => item.category === current);
+    document.querySelector("#library-count").textContent = `${filtered.length} 个文件`;
+    document.querySelector("#library-empty").hidden = filtered.length > 0;
+    list.replaceChildren(...filtered.map(renderRow));
+  }
+
+  async function importFiles(files) {
+    if (!database || busy || files.length === 0) return;
+    const category = current;
+    const { label, formats } = categories[category];
+    const rejected = [];
+    let saved = 0;
+    busy = true;
+    choose.disabled = true;
+    drop.setAttribute("aria-busy", "true");
+    tabs.forEach((tab) => { tab.disabled = true; });
+    navigator.storage?.persist?.().catch(() => {});
 
     try {
-      const title = value("title");
-      const category = value("category");
-      const description = value("description");
-      if (!title || !category || !description) throw new Error("请填写作品名称、分类和介绍。");
-      const cover = validateAsset("cover");
-      const video = validateAsset("video");
-      if (!cover && !existing?.poster) throw new Error("请为作品选择一张封面。");
-
-      output = await workspace.handle.createWritable({ mode: "exclusive" });
-      const latest = await readConfig(workspace.handle);
-      if (latest.source !== workspace.source) throw new Error("作品配置已在其他窗口修改。请保存当前填写内容，重新选择项目目录后再提交。");
-
-      const id = existing?.id || `project-${crypto.randomUUID()}`;
-      // Use a fresh safe filename even when an older project has a custom ID.
-      const assetId = /^[a-z0-9_-]{1,64}$/i.test(id) ? id : "project";
-      const poster = cover ? await writeAsset("cover", cover, assetId, created) : existing.poster;
-      const videoPath = video ? await writeAsset("video", video, assetId, created) : existing?.video || "";
-      const aspect = value("aspect");
-      const client = value("client") || "PERSONAL PROJECT";
-      const project = {
-        ...existing,
-        id, category, client, title,
-        year: value("year"),
-        format: `${aspect.replace(" / ", ":")} ${videoPath ? "FILM" : "KEY VISUAL"}`,
-        role: value("role"),
-        description,
-        intro: `${client} — ${title}\n${description}`,
-        tools: value("tools").split(/[,，、]/).map((tool) => tool.trim()).filter(Boolean),
-        poster,
-        video: videoPath,
-        download: input.has("allowDownload") && videoPath ? (video ? videoPath : existing?.download || videoPath) : "",
-        accent: existing?.accent || ["#ececec", "#6e7c89", "#111111"],
-        aspect,
-        size: existing?.aspect === aspect ? existing.size || ratios[aspect] : ratios[aspect]
-      };
-      const projects = existing
-        ? latest.config.projects.map((item) => item.id === id ? project : item)
-        : [project, ...latest.config.projects];
-      const config = { ...latest.config, projects };
-      const source = `${latest.header}window.PORTFOLIO_CONFIG = ${JSON.stringify(config, null, 2)};\n`;
-      await output.write(source);
-      await output.close();
-      committed = true;
-
-      Object.assign(workspace, { config, source });
-      fillChoices(id);
-      previewLink.href = `./project.html?id=${encodeURIComponent(id)}`;
-      previewLink.hidden = !localPage;
-      showFeedback(`「${title}」已保存到本机。将项目改动推送到 GitHub 后，线上作品集才会更新。`, "success");
-    } catch (error) {
-      if (!committed) {
-        await output?.abort().catch(() => {});
-        await Promise.allSettled(created.map(({ folder, name }) => folder.removeEntry(name)));
+      for (const [index, file] of files.entries()) {
+        setFeedback(`正在保存 ${index + 1} / ${files.length}：${file.name}`);
+        const extension = file.name.split(".").pop().toLowerCase();
+        if (!file.name.includes(".") || !formats.includes(extension) || file.size === 0) {
+          rejected.push(`${file.name}（格式不属于${label}或文件为空）`);
+          continue;
+        }
+        try {
+          await saveFile(file, category, extension);
+          saved++;
+        } catch (error) {
+          const reason = error.name === "QuotaExceededError" ? "浏览器空间不足" : "浏览器未能保存";
+          rejected.push(`${file.name}（${reason}）`);
+        }
       }
-      const message = error.name === "NoModificationAllowedError"
-        ? "作品文件正在另一个窗口中写入，请稍后重试。"
-        : error.message;
-      showFeedback(`保存失败：${message}`, "error");
+      await refresh();
+      const message = [`已添加 ${saved} 个${label}文件。`];
+      if (rejected.length) message.push(`未添加：${rejected.join("、")}。`);
+      setFeedback(message.join(" "), rejected.length ? "error" : "success");
+    } catch {
+      setFeedback("无法刷新素材列表。请重新打开页面查看已保存的文件。", "error");
     } finally {
-      setBusy(false);
+      input.value = "";
+      busy = false;
+      choose.disabled = false;
+      drop.setAttribute("aria-busy", "false");
+      tabs.forEach((tab) => { tab.disabled = false; });
+      choose.focus();
+    }
+  }
+
+  function showPreview(item, file) {
+    if (dialog.open) return;
+    const media = document.createElement(categories[item.category].media);
+    document.querySelector("#preview-title").textContent = item.name;
+    if (item.category === "video") {
+      media.controls = true;
+      media.playsInline = true;
+    } else {
+      media.alt = item.name;
+    }
+    previewMessage.hidden = true;
+    media.addEventListener("error", () => { previewMessage.hidden = false; }, { once: true });
+    previewUrl = URL.createObjectURL(file);
+    media.src = previewUrl;
+    preview.replaceChildren(media);
+    dialog.showModal();
+  }
+
+  function download(item, file) {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = item.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function remove(item) {
+    if (!window.confirm(`从这个浏览器的素材库移除「${item.name}」？你电脑上的原文件会保留。`)) return;
+    await transact(["items", "contents"], "readwrite", (transaction) => {
+      transaction.objectStore("items").delete(item.id);
+      transaction.objectStore("contents").delete(item.id);
+    });
+    await refresh();
+    setFeedback(`已从素材库移除「${item.name}」。`, "success");
+  }
+
+  tabs.forEach((tab) => tab.addEventListener("click", () => setCategory(tab.dataset.category)));
+  choose.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => importFiles([...input.files]));
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (database && !busy && event.dataTransfer.types.includes("Files")) drop.classList.add("is-dragging");
+  });
+  drop.addEventListener("dragleave", (event) => {
+    if (!drop.contains(event.relatedTarget)) drop.classList.remove("is-dragging");
+  });
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("is-dragging");
+    importFiles([...event.dataTransfer.files]);
+  });
+
+  list.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button || busy) return;
+    const item = items.find((entry) => entry.id === button.dataset.id);
+    if (!item) return;
+    button.disabled = true;
+    try {
+      if (button.dataset.action === "remove") {
+        await remove(item);
+        return;
+      }
+      const file = await getFile(item.id);
+      if (!file) throw new Error("找不到文件");
+      if (button.dataset.action === "preview") showPreview(item, file);
+      else download(item, file);
+    } catch {
+      setFeedback(`无法处理「${item.name}」，请刷新后重试。`, "error");
+    } finally {
+      button.disabled = false;
     }
   });
 
-  if (typeof window.showDirectoryPicker !== "function") {
-    openFolder.disabled = true;
-    folderStatus.textContent = "请在电脑上使用最新版 Chrome 或 Edge 打开这个上传页。";
-  }
+  dialog.addEventListener("close", () => {
+    preview.replaceChildren();
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = undefined;
+  });
+
+  setCategory(current);
+  openLibrary().then(async (connection) => {
+    database = connection;
+    await refresh();
+    choose.disabled = false;
+  }).catch(() => {
+    setFeedback("这个浏览器无法访问本地素材库。请用常规窗口打开此页后再试。", "error");
+  });
 })();
