@@ -1,0 +1,70 @@
+@media (max-width: 980px) {
+  .hero { min-height: auto; }
+  .hero-sticky { position: relative; min-height: auto; grid-template-columns: 1fr; padding-top: 96px; }
+  .hero-portrait { height: 66vh; min-height: 520px; opacity: 1; transform: none; }
+  .hero-copy { padding: 36px 0 90px; opacity: 1; transform: none; }
+  .hero-copy h1 { font-size: clamp(5.6rem, 18vw, 10rem); }
+  .section-head { grid-template-columns: 1fr 2fr; }
+  .section-head .section-note { grid-column: 2; }
+  .project-card, .project-card[data-size="portrait"] { grid-column: span 6; }
+  .project-card[data-size="wide"] { grid-column: span 12; }
+  .project-card[data-size="square"] { grid-column: span 5; }
+  .project-card[data-size="standard"] { grid-column: span 7; }
+  .process-section { grid-template-columns: 1fr; }
+  .process-title h2 { max-width: 700px; }
+  .project-info { grid-template-columns: 1fr; }
+  .project-description { max-width: 700px; }
+}
+
+@media (max-width: 700px) {
+  :root { --pad: 18px; }
+  .site-header, .project-header { padding-top: 19px; padding-bottom: 19px; }
+  .brand-sub { display: none; }
+  .brand-main { font-size: .95rem; }
+  .site-nav { gap: 17px; }
+  .site-nav a, .site-nav button { font-size: .59rem; letter-spacing: .11em; }
+  .site-nav a:first-child, .site-nav button { display: none; }
+
+  .hero-sticky { padding-top: 72px; gap: 0; }
+  .hero-portrait { height: 58vh; min-height: 390px; }
+  .hero-copy { padding-top: 32px; }
+  .hero-copy h1 { margin: 24px 0; font-size: 24vw; }
+  .hero-intro { font-size: .95rem; }
+  .hero-meta { grid-template-columns: 1fr; gap: 22px; margin-top: 42px; }
+  .media-placeholder { left: 14px; right: 14px; bottom: 13px; }
+  .media-placeholder small { display: none; }
+
+  .manifesto { min-height: 92vh; }
+  .manifesto-copy { font-size: 12vw; }
+  .manifesto-note { width: 100%; gap: 8px; justify-content: center; font-size: .5rem; }
+  .manifesto-note i { width: 18px; }
+
+  .work-section { padding-top: 100px; }
+  .section-head { display: block; margin-bottom: 55px; }
+  .section-head h2 { margin: 26px 0 30px; font-size: 20vw; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; margin-left: calc(var(--pad) * -1); margin-right: calc(var(--pad) * -1); padding-left: var(--pad); padding-right: var(--pad); scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters button { flex: none; }
+  .project-grid { display: flex; flex-direction: column; gap: 48px; }
+  .project-card, .project-card[data-size] { width: 100%; margin: 0; }
+  .project-card[data-size="portrait"] { width: 82%; align-self: center; }
+  .project-caption { gap: 12px; }
+  .project-hover { display: none; }
+
+  .process-title h2 { margin-top: 24px; font-size: 19vw; }
+  .process-list li { grid-template-columns: 1fr; gap: 12px; }
+  .contact-grid { grid-template-columns: 1fr; gap: 34px; }
+  .footer-lead h2 { font-size: 20vw; }
+  .footer-base { flex-direction: column; gap: 10px; }
+
+  .project-stage { min-height: 100svh; padding-top: 75px; }
+  .project-stage-media { width: 100%; max-height: none; aspect-ratio: 4 / 5; }
+  .project-stage-actions { width: 100%; gap: 20px; }
+  .project-stage-actions button { font-size: .59rem; }
+  .project-info { padding-top: 90px; }
+  .project-title-block h1 { font-size: 17vw; }
+  .project-description > p { margin-bottom: 50px; }
+  .project-description dl div { grid-template-columns: 90px 1fr; }
+  .project-pagination a { min-height: 190px; padding: 28px 18px; }
+  .project-pagination span { font-size: 1.65rem; }
+}
